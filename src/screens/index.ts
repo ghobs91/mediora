@@ -15,3 +15,4 @@ export { LivePlayerScreen } from './LivePlayerScreen';
 export { InvitesScreen, InvitesSection } from './InvitesScreen';
 export { InviteRedeemScreen } from './InviteRedeemScreen';
 export { OnboardingScreen } from './OnboardingScreen';
+export { GeniusBrowseScreen } from './GeniusBrowseScreen';

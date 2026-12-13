@@ -730,6 +730,17 @@ export function TMDBDetailsScreen() {
                   hasTVPreferredFocus={!jellyfinItem}
                 />
               )}
+              <FocusableButton
+                title="Genius Browse"
+                icon="sparkles"
+                onPress={() =>
+                  (navigation as any).navigate('GeniusBrowse', {
+                    seed: { item, mediaType },
+                  })
+                }
+                size={isMobile ? undefined : 'large'}
+                variant="secondary"
+              />
               {!canRequest && !jellyfinItem && (
                 <View>
                   <Text style={styles.configureText}>

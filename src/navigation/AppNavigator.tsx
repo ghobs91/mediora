@@ -18,6 +18,7 @@ import {
   PlayerScreen,
   ItemDetailsScreen,
   TMDBDetailsScreen,
+  GeniusBrowseScreen,
   LiveTVScreen,
   LivePlayerScreen,
   InvitesScreen,
@@ -81,6 +82,13 @@ function DesktopStackNavigator() {
       <Stack.Screen
         name="TMDBDetails"
         component={TMDBDetailsScreen}
+        options={{
+          animation: 'slide_from_right',
+        }}
+      />
+      <Stack.Screen
+        name="GeniusBrowse"
+        component={GeniusBrowseScreen}
         options={{
           animation: 'slide_from_right',
         }}
@@ -357,6 +365,13 @@ export function AppNavigator() {
             <Stack.Screen
               name="TMDBDetails"
               component={TMDBDetailsScreen}
+              options={{
+                animation: 'slide_from_right',
+              }}
+            />
+            <Stack.Screen
+              name="GeniusBrowse"
+              component={GeniusBrowseScreen}
               options={{
                 animation: 'slide_from_right',
               }}

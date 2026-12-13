@@ -12,7 +12,7 @@ import LinearGradient from 'react-native-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { useServices } from '../context';
-import { MediaRow, MediaCard, LoadingScreen, FeaturedCarousel } from '../components';
+import { MediaRow, MediaCard, LoadingScreen, FeaturedCarousel, GeniusShelf } from '../components';
 import { JellyfinItem, LocalMediaItem, TMDBMovie, TMDBTVShow } from '../types';
 import { scaleSize, scaleFontSize } from '../utils/scaling';
 import { useDeviceType } from '../hooks/useResponsive';
@@ -549,6 +549,8 @@ export function HomeScreen() {
           />
         </>
       )}
+
+      <GeniusShelf />
 
       {isLocalFilesEnabled && localItems.length > 0 && (
         <View style={[localMediaStyles.container, isMobile && localMediaStyles.containerMobile]}>
