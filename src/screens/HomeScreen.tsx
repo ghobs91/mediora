@@ -36,7 +36,8 @@ export function HomeScreen() {
   const dynamicStyles = {
     contentContainer: {
       paddingTop: isMobile ? insets.top + 60 : scaleSize(52),
-      paddingBottom: isMobile ? insets.bottom + 16 : scaleSize(64),
+      // Clear the floating tab bar (bottom offset + 60pt bar + breathing room).
+      paddingBottom: isMobile ? insets.bottom + 100 : scaleSize(64),
     },
     emptyContainer: {
       paddingTop: isMobile ? insets.top + 60 : scaleSize(52),
