@@ -147,6 +147,21 @@ export function genreName(id: number): string {
   return TMDB_GENRE_NAMES[id] ?? `Genre ${id}`;
 }
 
+/**
+ * Turns transport-level failures (missing key, revoked key) into something a
+ * person can act on instead of a bare HTTP status.
+ */
+export function describeGeniusError(err: unknown): string {
+  const message = err instanceof Error ? err.message : String(err ?? '');
+  if (/401|invalid api key|rejected this api key/i.test(message)) {
+    return 'TMDB rejected your API key. Update it in Settings → TMDB.';
+  }
+  if (/not configured|api key is not configured/i.test(message)) {
+    return 'Add a TMDB API key in Settings → TMDB to use Genius Browse.';
+  }
+  return message || 'Could not build a Genius Browse mix right now.';
+}
+
 export const GENIUS_COLLECTIONS: GeniusCollection[] = [
   {
     id: 'clever-heists',
@@ -947,6 +962,7 @@ export class GeniusBrowseService {
   async getCollectionPreviews(
     collections: GeniusCollection[] = GENIUS_COLLECTIONS,
   ): Promise<GeniusCollectionPreview[]> {
+    const failureMessages: string[] = [];
     const previews = await mapWithConcurrency(
       collections,
       2,
@@ -960,6 +976,9 @@ export class GeniusBrowseService {
         try {
           posterPaths = await this.previewPosterPaths(collection);
         } catch (error) {
+          failureMessages.push(
+            error instanceof Error ? error.message : String(error),
+          );
           console.warn(
             '[GeniusBrowse] Preview failed:',
             collection.id,
@@ -978,6 +997,13 @@ export class GeniusBrowseService {
     );
 
     if (previews.every(preview => preview.posterPaths.length === 0)) {
+      // Surface an auth failure instead of the generic "empty" message: a
+      // revoked or mistyped key is the one cause the user can actually fix.
+      if (failureMessages.some(message => /401|rejected your api key/i.test(message))) {
+        throw new Error(
+          'TMDB rejected your API key. Update it in Settings → TMDB.',
+        );
+      }
       throw new Error('Could not load Genius Browse collections.');
     }
     return previews;
@@ -1025,6 +1051,25 @@ export class GeniusBrowseService {
     const candidates = settled.flatMap(result =>
       result.status === 'fulfilled' ? result.value : [],
     );
+
+    // allSettled hides why a request failed; keep the 401 so the shelf can
+    // point at Settings instead of showing a blank "no collections" state.
+    if (candidates.length === 0) {
+      const authFailure = settled.some(
+        result =>
+          result.status === 'rejected' &&
+          /401/.test(
+            result.reason instanceof Error
+              ? result.reason.message
+              : String(result.reason),
+          ),
+      );
+      if (authFailure) {
+        throw new Error(
+          'TMDB rejected your API key. Update it in Settings → TMDB.',
+        );
+      }
+    }
 
     return candidates
       .filter(candidate => candidate.posterPath)

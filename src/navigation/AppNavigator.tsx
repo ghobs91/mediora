@@ -336,6 +336,7 @@ export function AppNavigator() {
               animation: 'none',
             }}>
             <Stack.Screen name="MainTabs" component={MobileTabNavigator} />
+            <Stack.Screen name="Settings" component={SettingsScreen} />
             <Stack.Screen name="JellyfinSettings" component={JellyfinSettingsScreen} />
             <Stack.Screen name="MedioraServerSettings" component={MedioraServerSettingsScreen} />
             <Stack.Screen name="SonarrSettings" component={SonarrSettingsScreen} />

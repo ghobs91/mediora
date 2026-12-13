@@ -12,7 +12,9 @@ import { fetchWithTimeout } from '../utils/http';
 
 const BASE_URL = 'https://api.themoviedb.org/3';
 const IMAGE_BASE_URL = 'https://image.tmdb.org/t/p';
-const TMDB_API_KEY = 'dd47805cca8c2c3c59955bfa74b2b368';
+// TMDB revoked the previously embedded key, so there is no usable default.
+// The key is supplied by the user in Settings and stored in AppSettings.tmdb.
+const DEFAULT_TMDB_API_KEY = '';
 const TMDB_TIMEOUT_MS = 15000;
 const TMDB_MAX_ATTEMPTS = 3;
 
@@ -37,12 +39,42 @@ export class TMDBService {
   private apiKey: string;
 
   constructor(apiKey?: string) {
-    this.apiKey = apiKey || TMDB_API_KEY;
+    this.apiKey = (apiKey ?? DEFAULT_TMDB_API_KEY).trim();
+  }
+
+  /** True when a TMDB API key has been supplied. */
+  get isConfigured(): boolean {
+    return this.apiKey.length > 0;
   }
 
   private addApiKey(params: URLSearchParams): URLSearchParams {
+    if (!this.apiKey) {
+      throw new Error(
+        'TMDB API key is not configured. Add one in Settings → TMDB.',
+      );
+    }
     params.append('api_key', this.apiKey);
     return params;
+  }
+
+  /**
+   * Validates the configured key against TMDB's cheapest endpoint.
+   * Throws a readable error when the key is missing, revoked, or the
+   * request fails.
+   */
+  async validateApiKey(): Promise<void> {
+    if (!this.apiKey) {
+      throw new Error('Enter a TMDB API key first.');
+    }
+    const response = await this.fetchWithPolicy(
+      `${BASE_URL}/configuration?${this.addApiKey(new URLSearchParams())}`,
+    );
+    if (response.status === 401) {
+      throw new Error('TMDB rejected this API key (401). Check the key and try again.');
+    }
+    if (!response.ok) {
+      throw new Error(`TMDB returned ${response.status}. Try again shortly.`);
+    }
   }
 
   // Timeout + retry with Retry-After respect. Returns the final response so

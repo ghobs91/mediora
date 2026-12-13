@@ -13,6 +13,7 @@ import { useNavigation } from '@react-navigation/native';
 import { useServices } from '../context';
 import { useResponsiveColumns } from '../hooks';
 import {
+  describeGeniusError,
   GeniusBrowseService,
   GeniusCollectionPreview,
 } from '../services/geniusBrowse';
@@ -30,6 +31,7 @@ export function GeniusShelf() {
   const [previews, setPreviews] = useState<GeniusCollectionPreview[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [needsSettings, setNeedsSettings] = useState(false);
   const skeletonOpacity = useRef(new Animated.Value(0.35)).current;
 
   const engine = useMemo(
@@ -40,8 +42,10 @@ export function GeniusShelf() {
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
+    setNeedsSettings(false);
     if (!engine) {
-      setError('TMDB is not configured. Add an API key in Settings.');
+      setError('Genius Browse needs a TMDB API key.');
+      setNeedsSettings(true);
       setLoading(false);
       return;
     }
@@ -49,7 +53,9 @@ export function GeniusShelf() {
       const result = await engine.getCollectionPreviews();
       setPreviews(result);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not build collections');
+      const message = describeGeniusError(err);
+      setError(message);
+      setNeedsSettings(/api key/i.test(message));
     } finally {
       setLoading(false);
     }
@@ -127,13 +133,19 @@ export function GeniusShelf() {
       ) : error ? (
         <TouchableOpacity
           style={[styles.errorBox, { marginHorizontal: horizontalPadding }]}
-          onPress={load}
+          onPress={
+            needsSettings ? () => navigation.navigate('Settings') : load
+          }
           activeOpacity={0.85}
           accessibilityRole="button"
-          accessibilityLabel="Retry loading Genius Browse collections">
+          accessibilityLabel={
+            needsSettings
+              ? 'Open Settings to add a TMDB API key'
+              : 'Retry loading Genius Browse collections'
+          }>
           <Icon name="warning-outline" size={isMobile ? 16 : scaleFontSize(20)} color="#fca5a5" />
           <Text style={[styles.errorText, { fontSize: isMobile ? 12 : scaleFontSize(15) }]}>
-            {error} · Tap to retry
+            {error} · {needsSettings ? 'Tap to open Settings' : 'Tap to retry'}
           </Text>
         </TouchableOpacity>
       ) : (

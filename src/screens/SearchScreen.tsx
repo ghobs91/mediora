@@ -20,7 +20,7 @@ import { scaleFontSize, scaleSize } from '../utils/scaling';
 type ContentMode = 'movies' | 'tv';
 
 export function SearchScreen() {
-  const navigation = useNavigation();
+  const navigation = useNavigation<any>();
   const { tmdb, isTMDBConnected } = useServices();
   const [query, setQuery] = useState('');
   const [contentMode, setContentMode] = useState<ContentMode>('movies');
@@ -32,6 +32,7 @@ export function SearchScreen() {
   const [trendingTV, setTrendingTV] = useState<TMDBTVShow[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
   const { numColumns, itemWidth, spacing, isMobile, gap } = useResponsiveColumns();
   const insets = useSafeAreaInsets();
 
@@ -131,6 +132,7 @@ export function SearchScreen() {
 
     setIsSearching(true);
     setHasSearched(true);
+    setSearchError(null);
 
     try {
       const searchResults = contentMode === 'movies'
@@ -139,6 +141,12 @@ export function SearchScreen() {
       setResults(searchResults.results);
     } catch (error) {
       console.error('Failed to search:', error);
+      const message = error instanceof Error ? error.message : '';
+      setSearchError(
+        /401|invalid api key/i.test(message)
+          ? 'TMDB rejected the API key. Update it in Settings → TMDB.'
+          : 'Search is unavailable right now. Check your connection and try again.',
+      );
     } finally {
       setIsSearching(false);
     }
@@ -219,6 +227,17 @@ export function SearchScreen() {
                 />
               ))}
             </View>
+          </View>
+        ) : searchError ? (
+          <View style={styles.noResults}>
+            <Text style={styles.noResultsText}>{searchError}</Text>
+            <TouchableOpacity
+              style={{ marginTop: 16, paddingHorizontal: 18, paddingVertical: 10, borderRadius: 10, backgroundColor: 'rgba(10, 132, 255, 0.9)' }}
+              onPress={() => navigation.navigate('Settings')}
+              accessibilityRole="button"
+              accessibilityLabel="Open Settings to update the TMDB API key">
+              <Text style={{ color: '#fff', fontWeight: '700' }}>Open Settings</Text>
+            </TouchableOpacity>
           </View>
         ) : (
           <View style={styles.noResults}>

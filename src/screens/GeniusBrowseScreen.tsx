@@ -21,6 +21,7 @@ import {
   filterCandidates,
   GeniusAvailability,
   GeniusBrowseService,
+  describeGeniusError,
   GeniusCandidate,
   GeniusFilters,
   getCollectionById,
@@ -249,11 +250,7 @@ export function GeniusBrowseScreen() {
       setSeen(batch.seenIds);
     } catch (err) {
       if (generation !== requestGeneration.current) return;
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'Could not build a Genius Browse mix right now.',
-      );
+      setError(describeGeniusError(err));
     } finally {
       if (generation === requestGeneration.current) {
         setLoading(false);
@@ -581,9 +578,15 @@ export function GeniusBrowseScreen() {
         {error}
       </Text>
       <FocusableButton
-        title="Try Again"
-        icon="refresh"
-        onPress={load}
+        title={
+          !tmdb || /api key/i.test(error) ? 'Open Settings' : 'Try Again'
+        }
+        icon={!tmdb || /api key/i.test(error) ? 'settings-outline' : 'refresh'}
+        onPress={
+          !tmdb || /api key/i.test(error)
+            ? () => navigation.navigate('Settings')
+            : load
+        }
         variant="primary"
         size={isMobile ? 'small' : 'medium'}
         style={styles.stateButton}

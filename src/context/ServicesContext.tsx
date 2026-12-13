@@ -58,10 +58,12 @@ export function ServicesProvider({ children }: { children: ReactNode }) {
     return service;
   }, [settings.jellyfin]);
 
+  const tmdbApiKey = settings.tmdb?.apiKey?.trim() ?? '';
   const tmdb = useMemo(() => {
-    // TMDB is always available with hardcoded API key
-    return new TMDBService();
-  }, []);
+    // The key belongs to the user (Settings → TMDB); without one, TMDB-backed
+    // screens render their "configure a key" state instead of firing 401s.
+    return tmdbApiKey ? new TMDBService(tmdbApiKey) : null;
+  }, [tmdbApiKey]);
 
   const sonarr = useMemo(() => {
     // Mediora-server mode: a single mediora-server instance speaks both the Sonarr v3

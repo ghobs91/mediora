@@ -7,6 +7,7 @@ import {
   ActivityIndicator,
   TouchableOpacity,
   Alert,
+  Linking,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
@@ -14,7 +15,7 @@ import Icon from 'react-native-vector-icons/Ionicons';
 import { LiquidGlassView } from '@callstack/liquid-glass';
 import { useSettings, useServices } from '../context';
 import { FocusableButton, FocusableInput } from '../components';
-import { JellyfinService, SonarrService, RadarrService, LocalMediaService, IPTV_REGIONS, IPTVCountry } from '../services';
+import { JellyfinService, SonarrService, RadarrService, LocalMediaService, IPTV_REGIONS, IPTVCountry, TMDBService } from '../services';
 import { useDeviceType } from '../hooks/useResponsive';
 import { InvitesSection } from './InvitesScreen';
 import { AppSettings, BackendMode } from '../types';
@@ -26,6 +27,7 @@ type SettingsSection =
   | 'radarr'
   | 'livetv'
   | 'localfiles'
+  | 'tmdb'
   | 'invites';
 
 export function SettingsScreen() {
@@ -36,6 +38,7 @@ export function SettingsScreen() {
     updateRadarrSettings,
     updateIPTVSettings,
     updateLocalFilesSettings,
+    updateTMDBSettings,
     updateBackendMode,
     updateMediarrServer,
     clearJellyfinSettings,
@@ -145,6 +148,13 @@ export function SettingsScreen() {
             onPress={() => setActiveSection('localfiles')}
             isMobile={isMobile}
           />
+          <SettingsTab
+            title="TMDB"
+            isSelected={activeSection === 'tmdb'}
+            isConnected={!!settings.tmdb?.apiKey}
+            onPress={() => setActiveSection('tmdb')}
+            isMobile={isMobile}
+          />
           {isJellyfinConnected && (
             <SettingsTab
               title="Invites"
@@ -195,6 +205,12 @@ export function SettingsScreen() {
             <LocalFilesSettings
               settings={settings.localFiles}
               onUpdate={updateLocalFilesSettings}
+            />
+          )}
+          {activeSection === 'tmdb' && (
+            <TMDBSettings
+              settings={settings.tmdb}
+              onUpdate={updateTMDBSettings}
             />
           )}
           {activeSection === 'invites' && <InvitesSection />}
@@ -1380,6 +1396,143 @@ function RadarrSettings({ settings, onUpdate }: RadarrSettingsProps) {
           size="medium"
         />
       </View>
+    </View>
+  );
+}
+
+// TMDB Settings Section
+interface TMDBSettingsProps {
+  settings: { apiKey: string } | null;
+  onUpdate: (settings: { apiKey: string } | null) => Promise<void>;
+}
+
+function TMDBSettings({ settings, onUpdate }: TMDBSettingsProps) {
+  const [apiKey, setApiKey] = useState(settings?.apiKey ?? '');
+  const [isSaving, setIsSaving] = useState(false);
+  const [isVerifying, setIsVerifying] = useState(false);
+  const [status, setStatus] = useState<{
+    text: string;
+    tone: 'ok' | 'error' | 'info';
+  } | null>(null);
+
+  useEffect(() => {
+    setApiKey(settings?.apiKey ?? '');
+  }, [settings?.apiKey]);
+
+  const handleSave = async () => {
+    const trimmed = apiKey.trim();
+
+    if (!trimmed) {
+      try {
+        await onUpdate(null);
+        setStatus({ text: 'TMDB key removed.', tone: 'info' });
+      } catch (err) {
+        setStatus({
+          text: `Could not save: ${err instanceof Error ? err.message : 'unknown error'}`,
+          tone: 'error',
+        });
+      }
+      return;
+    }
+
+    setIsSaving(true);
+    setStatus(null);
+    try {
+      await onUpdate({ apiKey: trimmed });
+    } catch (err) {
+      setIsSaving(false);
+      setStatus({
+        text: `Could not save the key: ${err instanceof Error ? err.message : 'unknown error'}`,
+        tone: 'error',
+      });
+      return;
+    }
+
+    // Persisted first so the key is not lost if verification cannot reach
+    // TMDB (offline, captive portal, rate limit).
+    setIsSaving(false);
+    setIsVerifying(true);
+    try {
+      await new TMDBService(trimmed).validateApiKey();
+      setStatus({ text: 'Saved. TMDB accepted the key.', tone: 'ok' });
+    } catch (err) {
+      setStatus({
+        text: `Saved, but TMDB verification failed: ${err instanceof Error ? err.message : 'unknown error'}`,
+        tone: 'error',
+      });
+    } finally {
+      setIsVerifying(false);
+    }
+  };
+
+  const handleGetKey = () => {
+    Linking.openURL('https://www.themoviedb.org/settings/api').catch(() => {
+      Alert.alert('TMDB', 'Open themoviedb.org/settings/api to create an API key.');
+    });
+  };
+
+  const isConnected = !!settings?.apiKey;
+
+  return (
+    <View style={styles.sectionForm}>
+      <View style={styles.sectionHeader}>
+        <Icon name="film-outline" size={24} color="rgba(10, 132, 255, 0.95)" />
+        <Text style={styles.sectionTitle}>TMDB</Text>
+      </View>
+      <Text style={styles.sectionDescription}>
+        TMDB powers search, trending rows and Genius Browse. The app no longer
+        ships a shared key, so each install needs its own free API key.
+      </Text>
+
+      <FocusableInput
+        label="TMDB API Key (v3)"
+        value={apiKey}
+        onChangeText={setApiKey}
+        placeholder="32-character API key"
+        autoCapitalize="none"
+        autoCorrect={false}
+      />
+
+      <View style={localStyles.buttonRow}>
+        <FocusableButton
+          title="Verify & Save"
+          onPress={handleSave}
+          loading={isSaving || isVerifying}
+          disabled={isSaving || isVerifying}
+          variant="primary"
+          size="medium"
+          icon="checkmark-circle-outline"
+        />
+        <FocusableButton
+          title="Get a Free Key"
+          onPress={handleGetKey}
+          variant="secondary"
+          size="medium"
+          icon="open-outline"
+        />
+      </View>
+
+      {isConnected && (
+        <Text style={{ color: 'rgba(48, 209, 88, 0.9)', marginBottom: 12, fontSize: 13 }}>
+          A TMDB key is saved on this device.
+        </Text>
+      )}
+      {status && (
+        <Text
+          style={{
+            color:
+              status.tone === 'ok'
+                ? 'rgba(48, 209, 88, 0.95)'
+                : status.tone === 'error'
+                  ? 'rgba(255, 105, 97, 0.95)'
+                  : 'rgba(255, 255, 255, 0.7)',
+            fontSize: 13,
+            lineHeight: 18,
+            marginBottom: 16,
+          }}>
+          {status.text}
+        </Text>
+      )}
     </View>
   );
 }
