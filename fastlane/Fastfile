@@ -8,11 +8,23 @@ TVOS_SCHEME = "mediora"
 IOS_SCHEME = "mediora-mobile"
 WORKSPACE = "ios/mediora.xcworkspace"
 
+# Sets SharedValues::APP_STORE_CONNECT_API_KEY for upload_to_testflight.
+# The key values live in the environment so no credentials are committed.
+def configure_app_store_connect
+  app_store_connect_api_key(
+    key_id: ENV.fetch('APP_STORE_CONNECT_KEY_ID'),
+    issuer_id: ENV.fetch('APP_STORE_CONNECT_ISSUER_ID'),
+    key_filepath: ENV.fetch('APP_STORE_CONNECT_KEY_PATH'),
+    in_house: false
+  )
+end
+
 platform :tvos do
   desc "Build and upload tvOS app to TestFlight"
   lane :beta do
     setup_ci if ENV['CI']
-    
+    configure_app_store_connect
+
     # Increment build number
     increment_build_number(
       xcodeproj: "ios/mediora.xcodeproj"
@@ -74,7 +86,8 @@ platform :ios do
   desc "Build and upload iOS app to TestFlight"
   lane :beta do
     setup_ci if ENV['CI']
-    
+    configure_app_store_connect
+
     increment_build_number(
       xcodeproj: "ios/mediora.xcodeproj"
     )

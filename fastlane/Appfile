@@ -20,5 +20,5 @@ for_platform :tvos do
 end
 
 for_platform :ios do
-  app_identifier("com.mediora.app.mobile")
+  app_identifier("com.mediora.app.Mediora")
 end
