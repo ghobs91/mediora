@@ -20,7 +20,7 @@ import { TMDBService } from '../services';
 
 export function HomeScreen() {
   const navigation = useNavigation();
-  const { jellyfin, localMedia, isJellyfinConnected, isLocalFilesEnabled } = useServices();
+  const { jellyfin, tmdb, localMedia, isJellyfinConnected, isLocalFilesEnabled } = useServices();
   const { isMobile } = useDeviceType();
   const insets = useSafeAreaInsets();
   const [resumeItems, setResumeItems] = useState<JellyfinItem[]>([]);
@@ -290,9 +290,8 @@ export function HomeScreen() {
   };
 
   const fetchMediaBackdrops = async (items: JellyfinItem[]) => {
-    if (!jellyfin) return;
-    
-    const tmdb = new TMDBService();
+    if (!jellyfin || !tmdb) return;
+
     const newBackdrops = new Map<string, string>();
     
     // Get unique series IDs and movie IDs
