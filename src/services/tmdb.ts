@@ -6,6 +6,7 @@ import {
   TMDBTVDetails,
   TMDBSeasonDetails,
   TMDBImagesResponse,
+  TMDBKeyword,
 } from '../types';
 import { fetchWithTimeout } from '../utils/http';
 
@@ -16,6 +17,21 @@ const TMDB_TIMEOUT_MS = 15000;
 const TMDB_MAX_ATTEMPTS = 3;
 
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+
+/** Filters accepted by the Genius Browse discover queries. */
+export interface TMDBDiscoverOptions {
+  page?: number;
+  genreIds?: number[];
+  /** `all` joins with `,` (AND); `any` joins with `|` (OR). Default `all`. */
+  genreMode?: 'any' | 'all';
+  keywordIds?: number[];
+  keywordMode?: 'any' | 'all';
+  releaseDateGte?: string;
+  releaseDateLte?: string;
+  minVoteCount?: number;
+  minVoteAverage?: number;
+  sortBy?: string;
+}
 
 export class TMDBService {
   private apiKey: string;
@@ -164,7 +180,7 @@ export class TMDBService {
   // Details
   async getMovieDetails(movieId: number): Promise<TMDBMovieDetails> {
     const params = this.addApiKey(new URLSearchParams({
-      append_to_response: 'external_ids,credits,recommendations',
+      append_to_response: 'external_ids,credits,recommendations,keywords',
     }));
 
     const response = await this.fetchWithPolicy(`${BASE_URL}/movie/${movieId}?${params}`);
@@ -178,7 +194,7 @@ export class TMDBService {
 
   async getTVDetails(tvId: number): Promise<TMDBTVDetails> {
     const params = this.addApiKey(new URLSearchParams({
-      append_to_response: 'external_ids,credits,recommendations',
+      append_to_response: 'external_ids,credits,recommendations,keywords',
     }));
 
     const response = await this.fetchWithPolicy(`${BASE_URL}/tv/${tvId}?${params}`);
@@ -315,7 +331,166 @@ export class TMDBService {
     return response.json();
   }
 
+  // Keywords + recommendation lists (used by Genius Browse)
+  async searchKeywords(
+    query: string,
+  ): Promise<{ results: TMDBKeyword[] }> {
+    const params = this.addApiKey(new URLSearchParams({ query }));
+    const response = await this.fetchWithPolicy(`${BASE_URL}/search/keyword?${params}`);
+
+    if (!response.ok) {
+      throw new Error(`Failed to search keywords: ${response.status}`);
+    }
+
+    return response.json();
+  }
+
+  async getMovieKeywords(movieId: number): Promise<TMDBKeyword[]> {
+    const params = this.addApiKey(new URLSearchParams());
+    const response = await this.fetchWithPolicy(`${BASE_URL}/movie/${movieId}/keywords?${params}`);
+
+    if (!response.ok) {
+      throw new Error(`Failed to get movie keywords: ${response.status}`);
+    }
+
+    const data = await response.json();
+    return data?.keywords || [];
+  }
+
+  async getTVKeywords(tvId: number): Promise<TMDBKeyword[]> {
+    const params = this.addApiKey(new URLSearchParams());
+    const response = await this.fetchWithPolicy(`${BASE_URL}/tv/${tvId}/keywords?${params}`);
+
+    if (!response.ok) {
+      throw new Error(`Failed to get TV keywords: ${response.status}`);
+    }
+
+    const data = await response.json();
+    return data?.results || [];
+  }
+
+  private async getMediaList(
+    path: string,
+    mediaType: 'movie' | 'tv',
+    page: number,
+  ): Promise<TMDBSearchResult> {
+    const params = this.addApiKey(new URLSearchParams({ page: String(page) }));
+    const response = await this.fetchWithPolicy(`${BASE_URL}${path}?${params}`);
+
+    if (!response.ok) {
+      throw new Error(`Failed to load TMDB list: ${response.status}`);
+    }
+
+    const data = await response.json();
+    return {
+      ...data,
+      results: (data.results || []).map((item: TMDBMovie | TMDBTVShow) => ({
+        ...item,
+        media_type: mediaType,
+      })),
+    };
+  }
+
+  getMovieRecommendations(movieId: number, page = 1) {
+    return this.getMediaList(`/movie/${movieId}/recommendations`, 'movie', page);
+  }
+
+  getTVRecommendations(tvId: number, page = 1) {
+    return this.getMediaList(`/tv/${tvId}/recommendations`, 'tv', page);
+  }
+
+  getSimilarMovies(movieId: number, page = 1) {
+    return this.getMediaList(`/movie/${movieId}/similar`, 'movie', page);
+  }
+
+  getSimilarTV(tvId: number, page = 1) {
+    return this.getMediaList(`/tv/${tvId}/similar`, 'tv', page);
+  }
+
   // Discover
+  private buildDiscoverParams(options: TMDBDiscoverOptions): URLSearchParams {
+    const params = this.addApiKey(new URLSearchParams({
+      page: String(options.page ?? 1),
+      sort_by: options.sortBy ?? 'popularity.desc',
+      include_adult: 'false',
+    }));
+
+    if (options.genreIds?.length) {
+      params.append(
+        'with_genres',
+        options.genreIds.join(options.genreMode === 'all' ? ',' : '|'),
+      );
+    }
+    if (options.keywordIds?.length) {
+      params.append(
+        'with_keywords',
+        options.keywordIds.join(options.keywordMode === 'all' ? ',' : '|'),
+      );
+    }
+    if (options.minVoteCount != null) {
+      params.append('vote_count.gte', String(options.minVoteCount));
+    }
+    if (options.minVoteAverage != null) {
+      params.append('vote_average.gte', String(options.minVoteAverage));
+    }
+
+    return params;
+  }
+
+  async discoverMoviesAdvanced(
+    options: TMDBDiscoverOptions = {},
+  ): Promise<TMDBSearchResult> {
+    const params = this.buildDiscoverParams(options);
+    if (options.releaseDateGte) {
+      params.append('primary_release_date.gte', options.releaseDateGte);
+    }
+    if (options.releaseDateLte) {
+      params.append('primary_release_date.lte', options.releaseDateLte);
+    }
+
+    const response = await this.fetchWithPolicy(`${BASE_URL}/discover/movie?${params}`);
+
+    if (!response.ok) {
+      throw new Error(`Failed to discover movies: ${response.status}`);
+    }
+
+    const data = await response.json();
+    return {
+      ...data,
+      results: (data.results || []).map((item: TMDBMovie) => ({
+        ...item,
+        media_type: 'movie' as const,
+      })),
+    };
+  }
+
+  async discoverTVAdvanced(
+    options: TMDBDiscoverOptions = {},
+  ): Promise<TMDBSearchResult> {
+    const params = this.buildDiscoverParams(options);
+    if (options.releaseDateGte) {
+      params.append('first_air_date.gte', options.releaseDateGte);
+    }
+    if (options.releaseDateLte) {
+      params.append('first_air_date.lte', options.releaseDateLte);
+    }
+
+    const response = await this.fetchWithPolicy(`${BASE_URL}/discover/tv?${params}`);
+
+    if (!response.ok) {
+      throw new Error(`Failed to discover TV shows: ${response.status}`);
+    }
+
+    const data = await response.json();
+    return {
+      ...data,
+      results: (data.results || []).map((item: TMDBTVShow) => ({
+        ...item,
+        media_type: 'tv' as const,
+      })),
+    };
+  }
+
   async discoverMovies(
     genreId?: number,
     page: number = 1,

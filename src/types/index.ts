@@ -143,6 +143,11 @@ export interface TMDBGenre {
   name: string;
 }
 
+export interface TMDBKeyword {
+  id: number;
+  name: string;
+}
+
 export interface TMDBSearchResult {
   page: number;
   results: (TMDBMovie | TMDBTVShow)[];
@@ -197,10 +202,16 @@ export interface TMDBMovieDetails extends TMDBMovie {
     cast: TMDBCast[];
     crew: TMDBCrew[];
   };
+  /** Present because details requests append `keywords`. */
+  keywords?: {
+    keywords?: TMDBKeyword[];
+    results?: TMDBKeyword[];
+  };
 }
 
 export interface TMDBTVDetails extends TMDBTVShow {
   number_of_seasons: number;
+  created_by?: { id: number; name: string }[];
   number_of_episodes: number;
   status: string;
   tagline: string;
@@ -214,6 +225,11 @@ export interface TMDBTVDetails extends TMDBTVShow {
   credits?: {
     cast: TMDBCast[];
     crew: TMDBCrew[];
+  };
+  /** Present because details requests append `keywords`. */
+  keywords?: {
+    keywords?: TMDBKeyword[];
+    results?: TMDBKeyword[];
   };
 }
 
@@ -583,6 +599,13 @@ export type RootStackParamList = {
   LivePlayer: { channelId: string; channelName: string; streamUrl: string; logo?: string };
   ItemDetails: { item: JellyfinItem };
   TMDBDetails: { item: TMDBMovie | TMDBTVShow; mediaType: 'movie' | 'tv' };
+  GeniusBrowse: {
+    collectionId?: string;
+    seed?: {
+      item: TMDBMovie | TMDBTVShow;
+      mediaType: 'movie' | 'tv';
+    };
+  };
 };
 
 // Invite Code Types

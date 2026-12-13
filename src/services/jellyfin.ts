@@ -444,6 +444,40 @@ export class JellyfinService {
     return response.json();
   }
 
+  /**
+   * One-shot index of every Movie/Series in the user's libraries, including
+   * the provider ids needed to correlate TMDB candidates with playable items.
+   * Genius Browse uses this so availability costs one request instead of N.
+   */
+  async getLibraryMediaIndex(limit: number = 5000): Promise<JellyfinItem[]> {
+    if (!this.userId || !this.accessToken) {
+      throw new Error('Not authenticated');
+    }
+
+    const queryString = buildQueryString({
+      userId: this.userId,
+      recursive: 'true',
+      includeItemTypes: 'Movie,Series',
+      fields: 'ProviderIds,ProductionYear',
+      limit: String(limit),
+      enableImages: 'false',
+    });
+
+    const response = await fetchWithTimeout(
+      `${this.serverUrl}/Users/${this.userId}/Items?${queryString}`,
+      {
+        headers: getAuthHeader(this.accessToken, this.deviceId),
+      },
+    );
+
+    if (!response.ok) {
+      throw new Error(`Failed to load library index: ${response.status}`);
+    }
+
+    const data = await response.json();
+    return data.Items || [];
+  }
+
   async getItem(itemId: string): Promise<JellyfinItem> {
     if (!this.userId || !this.accessToken) {
       throw new Error('Not authenticated');

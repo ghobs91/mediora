@@ -14,3 +14,12 @@ export type {
 } from './medioraServer';
 export * from './iptv';
 export * from './iptvManager';
+
+export { GeniusBrowseService, GENIUS_COLLECTIONS, genreName } from './geniusBrowse';
+export type {
+  GeniusCandidate,
+  GeniusCollection,
+  GeniusCollectionPreview,
+  GeniusFilters,
+  GeniusMediaType,
+} from './geniusBrowse';
